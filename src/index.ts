@@ -34,7 +34,7 @@ app.use((req: Request, res: Response) => {
   const stat = fs.statSync(filePath);
 
   if (stat.isDirectory()) {
-    console.log(`${req.method} DIR  ${req.path}`);
+    // console.log(`${req.method} DIR  ${req.path}`);
 
     if (req.method === 'HEAD') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -66,7 +66,7 @@ app.use((req: Request, res: Response) => {
     return;
   }
 
-  console.log(`${req.method} FILE ${req.path}`);
+  // console.log(`${req.method} FILE ${req.path}`);
 
   res.setHeader('Content-Length', stat.size);
   res.setHeader('Last-Modified', stat.mtime.toUTCString());
