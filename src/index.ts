@@ -18,7 +18,24 @@ app.use((req: Request, res: Response) => {
     return;
   }
 
-  const filePath = path.join(SERVE_DIR, req.path);
+  // Try the raw path first (original behavior). If it isn't found, fall back
+  // to the percent-decoded path: APT and browsers encode special chars in
+  // filenames (e.g. '+' -> %2b, ' ' -> %20, ':' -> %3a), and req.path is NOT
+  // decoded by Express.
+  let reqPath = req.path;
+  let filePath = path.join(SERVE_DIR, reqPath);
+
+  if (!fs.existsSync(filePath)) {
+    try {
+      const decoded = decodeURIComponent(req.path);
+      if (decoded !== reqPath) {
+        reqPath = decoded;
+        filePath = path.join(SERVE_DIR, reqPath);
+      }
+    } catch {
+      // malformed escape sequence; leave reqPath as-is and let the 404 below handle it
+    }
+  }
 
   // prevent path traversal
   if (!path.resolve(filePath).startsWith(SERVE_DIR + path.sep) && path.resolve(filePath) !== SERVE_DIR) {
@@ -50,17 +67,17 @@ app.use((req: Request, res: Response) => {
 
     const rows = entries.map((e) => {
       const name = e.isDirectory() ? `${e.name}/` : e.name;
-      const href = path.posix.join(req.path, name);
+      const href = path.posix.join(reqPath, name);
       return `<tr><td><a href="${href}">${name}</a></td></tr>`;
     }).join('\n');
 
-    const parent = req.path !== '/' ? `<tr><td><a href="..">..</a></td></tr>` : '';
+    const parent = reqPath !== '/' ? `<tr><td><a href="..">..</a></td></tr>` : '';
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(`<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Index of ${req.path}</title></head>
+<html><head><meta charset="utf-8"><title>Index of ${reqPath}</title></head>
 <body>
-<h2>Index of ${req.path}</h2>
+<h2>Index of ${reqPath}</h2>
 <table>${parent}${rows}</table>
 </body></html>`);
     return;
