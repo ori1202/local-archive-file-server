@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ZIP_BASE, MAX_ZIP_BYTES, folderSize } from './zip.ts';
 import { SHORTCUTS_BASE, listShortcuts } from './shortcuts.ts';
+import { listGroups } from './groups.ts';
 
 export const BASE = '/-/browse';
 
@@ -386,10 +387,20 @@ async function renderHome(serveDir: string): Promise<string> {
     return `<tr><td>\u{1F517} <a href="${SHORTCUTS_BASE}/${encodeURIComponent(name)}">${escapeHtml(name)}</a></td><td><a href="${browseHref}">${escapeHtml(target)}</a></td></tr>`;
   }).join('\n');
 
+  const groups = await listGroups();
+  const groupSections = groups.map((g) => {
+    const rows = g.members.map((m) =>
+      `<tr><td>\u{1F4C1} <a href="${BASE}${encodePath(m)}">${escapeHtml(m)}</a></td><td class="num"><a href="${encodePath(m)}/">raw</a></td></tr>`,
+    ).join('\n');
+    return `<h3>\u{1F5C2}\u{FE0F} ${escapeHtml(g.name)}</h3>
+<table class="list">${rows || '<tr><td class="sub">empty group</td></tr>'}</table>`;
+  }).join('\n');
+
   return page('Archive browser', `
 <h1>\u{1F4DA} Archive browser</h1>
 <p class="sub">Browse the local package archive. Package managers should keep using the <a href="/">raw index</a>.</p>
 <div class="grid">${cards || '<p class="sub">No folders in the archive yet.</p>'}</div>
+${groups.length ? `<h2>Groups</h2>${groupSections}` : ''}
 ${shortcuts.length ? `<h2>Shortcuts</h2><table class="list"><tr><th>Name</th><th>Target</th></tr>${shortcutRows}</table>` : ''}
 ${files.length ? `<h2>Files</h2><table class="list"><tr><th>Name</th><th>Size</th><th>Modified</th></tr>${fileRows}</table>` : ''}`);
 }

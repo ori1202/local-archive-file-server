@@ -6,6 +6,7 @@ import path from 'node:path';
 import { BASE as BROWSE_BASE, browseHandler } from './browse.ts';
 import { ZIP_BASE, zipHandler } from './zip.ts';
 import { SHORTCUTS_BASE, shortcutsHandler } from './shortcuts.ts';
+import { ADMIN_BASE, adminRouter } from './admin.ts';
 import { initDb } from './db.ts';
 
 const PORT = parseInt(process.env['PORT'] ?? '443', 10);
@@ -40,6 +41,7 @@ const app = express();
 app.use(BROWSE_BASE, browseHandler(SERVE_DIR));
 app.use(ZIP_BASE, zipHandler(SERVE_DIR));
 app.use(SHORTCUTS_BASE, shortcutsHandler());
+app.use(ADMIN_BASE, adminRouter(SERVE_DIR));
 
 app.use((req: Request, res: Response) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -141,6 +143,7 @@ https.createServer(tlsOptions, app).listen(PORT, () => {
   console.log(`HTTPS:      https://localhost:${PORT}`);
   console.log(`HTTP:       http://localhost:${HTTP_PORT}`);
   console.log(`Browse UI:  https://localhost:${PORT}${BROWSE_BASE}`);
+  console.log(`Admin:      https://localhost:${PORT}${ADMIN_BASE}`);
 });
 
 http.createServer(app).listen(HTTP_PORT, () => {

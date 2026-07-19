@@ -30,6 +30,26 @@ export async function initDb(): Promise<void> {
     );
   `);
 
+  // Named groups of archive directories, curated in the admin panel and
+  // rendered as sections on the browse home page.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dir_groups (
+      name       TEXT PRIMARY KEY,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      CONSTRAINT dir_groups_name_valid CHECK (name ~ '^[A-Za-z0-9._@-]+$')
+    );
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dir_group_members (
+      group_name TEXT NOT NULL REFERENCES dir_groups(name) ON DELETE CASCADE ON UPDATE CASCADE,
+      path       TEXT NOT NULL,
+      position   INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (group_name, path),
+      CONSTRAINT dir_group_members_path_valid CHECK (path LIKE '/%')
+    );
+  `);
+
   // Seed the example shortcut only if the table is empty, so operator edits are
   // never clobbered on restart.
   await pool.query(`

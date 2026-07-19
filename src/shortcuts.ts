@@ -20,6 +20,21 @@ export async function listShortcuts(): Promise<Array<[string, string]>> {
   return rows.map((r) => [r.name, r.target]);
 }
 
+/** Create or update a shortcut. Format validation is enforced by the DB CHECKs. */
+export async function upsertShortcut(name: string, target: string): Promise<void> {
+  await pool.query(
+    `INSERT INTO shortcuts (name, target) VALUES ($1, $2)
+     ON CONFLICT (name) DO UPDATE SET target = EXCLUDED.target, updated_at = now()`,
+    [name, target],
+  );
+}
+
+/** Delete a shortcut; returns false if no such name existed. */
+export async function deleteShortcut(name: string): Promise<boolean> {
+  const { rowCount } = await pool.query('DELETE FROM shortcuts WHERE name = $1', [name]);
+  return (rowCount ?? 0) > 0;
+}
+
 function encodeTarget(target: string): string {
   return target.split('/').map(encodeURIComponent).join('/');
 }
