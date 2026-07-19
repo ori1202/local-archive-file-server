@@ -1,13 +1,32 @@
 import express, { type Request, type Response } from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { BASE as BROWSE_BASE, browseHandler } from './browse.ts';
 import { ZIP_BASE, zipHandler } from './zip.ts';
 import { SHORTCUTS_BASE, configureShortcuts, shortcutsHandler } from './shortcuts.ts';
 
-const PORT = parseInt(process.env['PORT'] ?? '3000', 10);
+const PORT = parseInt(process.env['PORT'] ?? '443', 10);
+const HTTP_PORT = parseInt(process.env['HTTP_PORT'] ?? '80', 10);
 const SERVE_DIR = path.resolve(process.env['SERVE_DIR'] ?? process.argv[2] ?? '.');
 const SHORTCUTS_FILE = path.resolve(process.env['SHORTCUTS_FILE'] ?? 'shortcuts.json');
+const TLS_KEY = path.resolve(process.env['TLS_KEY'] ?? 'key.pem');
+const TLS_CERT = path.resolve(process.env['TLS_CERT'] ?? 'cert.pem');
+// Optional bundle of intermediate CA certs. Needed when the leaf cert is
+// issued by an internal CA and clients don't already have the intermediates
+// cached — without it, browsers can't build the chain to the trusted root.
+const TLS_CA = process.env['TLS_CA'] ? path.resolve(process.env['TLS_CA']) : undefined;
+
+for (const f of [TLS_KEY, TLS_CERT, ...(TLS_CA ? [TLS_CA] : [])]) {
+  if (!fs.existsSync(f)) {
+    console.error(`TLS file not found: ${f}`);
+    console.error('For an internal-CA-issued cert, point TLS_KEY/TLS_CERT (and TLS_CA for intermediates) at your files.');
+    console.error('For a throwaway self-signed pair (browsers WILL warn):');
+    console.error('  openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 365 -subj "/CN=localhost"');
+    process.exit(1);
+  }
+}
 
 if (!fs.existsSync(SERVE_DIR)) {
   console.error(`Directory not found: ${SERVE_DIR}`);
@@ -108,9 +127,21 @@ app.use((req: Request, res: Response) => {
   res.sendFile(filePath);
 });
 
-app.listen(PORT, () => {
+const tlsOptions = {
+  key: fs.readFileSync(TLS_KEY),
+  cert: fs.readFileSync(TLS_CERT),
+  ...(TLS_CA ? { ca: fs.readFileSync(TLS_CA) } : {}),
+};
+
+https.createServer(tlsOptions, app).listen(PORT, () => {
   console.log(`Serving ${SERVE_DIR}`);
   console.log(`Shortcuts:  ${SHORTCUTS_FILE}`);
-  console.log(`Raw index:  http://localhost:${PORT}`);
-  console.log(`Browse UI:  http://localhost:${PORT}${BROWSE_BASE}`);
+  console.log(`HTTPS:      https://localhost:${PORT}`);
+  console.log(`HTTP:       http://localhost:${HTTP_PORT}`);
+  console.log(`Browse UI:  https://localhost:${PORT}${BROWSE_BASE}`);
+});
+
+http.createServer(app).listen(HTTP_PORT, () => {
+  // Plain HTTP alongside HTTPS: package managers (APT, etc.) often speak HTTP,
+  // while browsers use the TLS port.
 });
