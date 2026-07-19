@@ -1,9 +1,13 @@
 import express, { type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import { BASE as BROWSE_BASE, browseHandler } from './browse.ts';
+import { ZIP_BASE, zipHandler } from './zip.ts';
+import { SHORTCUTS_BASE, configureShortcuts, shortcutsHandler } from './shortcuts.ts';
 
 const PORT = parseInt(process.env['PORT'] ?? '3000', 10);
 const SERVE_DIR = path.resolve(process.env['SERVE_DIR'] ?? process.argv[2] ?? '.');
+const SHORTCUTS_FILE = path.resolve(process.env['SHORTCUTS_FILE'] ?? 'shortcuts.json');
 
 if (!fs.existsSync(SERVE_DIR)) {
   console.error(`Directory not found: ${SERVE_DIR}`);
@@ -11,6 +15,13 @@ if (!fs.existsSync(SERVE_DIR)) {
 }
 
 const app = express();
+
+// Human-facing browse UI, mounted under a reserved prefix so it can never
+// shadow real archive paths that package managers request.
+app.use(BROWSE_BASE, browseHandler(SERVE_DIR));
+app.use(ZIP_BASE, zipHandler(SERVE_DIR));
+configureShortcuts(SHORTCUTS_FILE);
+app.use(SHORTCUTS_BASE, shortcutsHandler());
 
 app.use((req: Request, res: Response) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -99,5 +110,7 @@ app.use((req: Request, res: Response) => {
 
 app.listen(PORT, () => {
   console.log(`Serving ${SERVE_DIR}`);
-  console.log(`http://localhost:${PORT}`);
+  console.log(`Shortcuts:  ${SHORTCUTS_FILE}`);
+  console.log(`Raw index:  http://localhost:${PORT}`);
+  console.log(`Browse UI:  http://localhost:${PORT}${BROWSE_BASE}`);
 });

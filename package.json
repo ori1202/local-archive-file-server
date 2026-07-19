@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "ts-node --esm src/index.ts",
+    "dev": "node src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js"
   },
@@ -20,9 +20,11 @@
   },
   "type": "module",
   "dependencies": {
+    "archiver": "^8.0.0",
     "express": "^5.2.1"
   },
   "devDependencies": {
+    "@types/archiver": "^8.0.0",
     "@types/express": "^5.0.6",
     "@types/node": "^25.9.3",
     "ts-node": "^10.9.2",
