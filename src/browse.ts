@@ -4,6 +4,7 @@ import path from 'node:path';
 import { ZIP_BASE, MAX_ZIP_BYTES, folderSize } from './zip.ts';
 import { SHORTCUTS_BASE, listShortcuts } from './shortcuts.ts';
 import { listGroups } from './groups.ts';
+import { cached } from './cache.ts';
 
 export const BASE = '/-/browse';
 
@@ -482,7 +483,8 @@ export function browseHandler(serveDir: string) {
         res.status(200).end();
         return;
       }
-      res.send(renderSearch(serveDir, q));
+      // Search walks the archive tree, so cache rendered results briefly.
+      res.send(await cached(`search:${q.toLowerCase()}`, 60, () => renderSearch(serveDir, q)));
       return;
     }
 

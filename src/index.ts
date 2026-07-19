@@ -8,6 +8,7 @@ import { ZIP_BASE, zipHandler } from './zip.ts';
 import { SHORTCUTS_BASE, shortcutsHandler } from './shortcuts.ts';
 import { ADMIN_BASE, adminRouter } from './admin.ts';
 import { initDb } from './db.ts';
+import { initCache } from './cache.ts';
 
 const PORT = parseInt(process.env['PORT'] ?? '443', 10);
 const HTTP_PORT = parseInt(process.env['HTTP_PORT'] ?? '80', 10);
@@ -137,6 +138,7 @@ const tlsOptions = {
 // Ensure the database is reachable and the schema exists before serving, so a
 // request never hits a missing table.
 await initDb();
+initCache();
 
 https.createServer(tlsOptions, app).listen(PORT, () => {
   console.log(`Serving ${SERVE_DIR}`);

@@ -14,13 +14,27 @@ services:
       retries: 10
     restart: unless-stopped
 
+  redis:
+    image: redis:8.8-alpine
+    # Pure cache: no persistence, bounded memory, evict least-recently-used.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   app:
     build: .
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgres://app:app@db:5432/archive
+      REDIS_URL: redis://redis:6379
       # Admin panel credentials (/-/admin). CHANGE THE PASSWORD before deploying.
       ADMIN_USER: admin
       ADMIN_PASSWORD: change-me

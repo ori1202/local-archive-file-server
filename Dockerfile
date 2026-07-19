@@ -1,12 +1,15 @@
 # ---- build stage: install all deps and compile TS -> dist/ ----
-FROM node:26-alpine AS build
+FROM node:26.5.0-slim AS build
 WORKDIR /app
 
 RUN npm install -g pnpm@11
 
 # Install with the lockfile first so this layer caches across source edits.
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+# fix-pnpm.sh must run before any pnpm install works (registry/env fixes for
+# the air-gapped environment), so it lives in the same layer sequence: editing
+# it re-runs the install.
+COPY package.json pnpm-lock.yaml fix-pnpm.sh ./
+RUN sh ./fix-pnpm.sh && pnpm install --frozen-lockfile
 
 COPY tsconfig.json ./
 COPY src ./src
@@ -16,7 +19,7 @@ RUN pnpm run build
 RUN pnpm prune --prod
 
 # ---- runtime stage: minimal image, non-root ----
-FROM node:26-alpine AS runtime
+FROM node:26.5.0-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
