@@ -1,5 +1,0 @@
-{
-  "_doc": "Shortcut routes. Each entry maps a name to an archive path: opening /-/s/<name> redirects there. Names may use letters, digits, and . _ @ - ; targets must start with /. Keys starting with _ are ignored. Edits apply immediately, no restart needed.",
-  "example": "/npm",
-  "cargo": "/.cargo"
-}

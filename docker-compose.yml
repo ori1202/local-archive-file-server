@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: archive
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d archive"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://app:app@db:5432/archive
+    ports:
+      - "80:8080"    # host 80  -> container HTTP  (package managers)
+      - "443:8443"   # host 443 -> container HTTPS (browsers)
+    volumes:
+      # The archive tree to serve (read-only).
+      - /home/ori/Projects/dockers/air-gapped-type-shi/ubuntu-arcive-clone/ubuntu-aptly-archive:/data:ro
+      # TLS material. Point these at your internal-CA-issued cert in production.
+      - ./cert.pem:/certs/cert.pem:ro
+      - ./key.pem:/certs/key.pem:ro
+    restart: unless-stopped
+
+volumes:
+  pgdata:

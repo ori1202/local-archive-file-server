@@ -5,12 +5,12 @@ import https from 'node:https';
 import path from 'node:path';
 import { BASE as BROWSE_BASE, browseHandler } from './browse.ts';
 import { ZIP_BASE, zipHandler } from './zip.ts';
-import { SHORTCUTS_BASE, configureShortcuts, shortcutsHandler } from './shortcuts.ts';
+import { SHORTCUTS_BASE, shortcutsHandler } from './shortcuts.ts';
+import { initDb } from './db.ts';
 
 const PORT = parseInt(process.env['PORT'] ?? '443', 10);
 const HTTP_PORT = parseInt(process.env['HTTP_PORT'] ?? '80', 10);
 const SERVE_DIR = path.resolve(process.env['SERVE_DIR'] ?? process.argv[2] ?? '.');
-const SHORTCUTS_FILE = path.resolve(process.env['SHORTCUTS_FILE'] ?? 'shortcuts.json');
 const TLS_KEY = path.resolve(process.env['TLS_KEY'] ?? 'key.pem');
 const TLS_CERT = path.resolve(process.env['TLS_CERT'] ?? 'cert.pem');
 // Optional bundle of intermediate CA certs. Needed when the leaf cert is
@@ -39,7 +39,6 @@ const app = express();
 // shadow real archive paths that package managers request.
 app.use(BROWSE_BASE, browseHandler(SERVE_DIR));
 app.use(ZIP_BASE, zipHandler(SERVE_DIR));
-configureShortcuts(SHORTCUTS_FILE);
 app.use(SHORTCUTS_BASE, shortcutsHandler());
 
 app.use((req: Request, res: Response) => {
@@ -133,9 +132,12 @@ const tlsOptions = {
   ...(TLS_CA ? { ca: fs.readFileSync(TLS_CA) } : {}),
 };
 
+// Ensure the database is reachable and the schema exists before serving, so a
+// request never hits a missing table.
+await initDb();
+
 https.createServer(tlsOptions, app).listen(PORT, () => {
   console.log(`Serving ${SERVE_DIR}`);
-  console.log(`Shortcuts:  ${SHORTCUTS_FILE}`);
   console.log(`HTTPS:      https://localhost:${PORT}`);
   console.log(`HTTP:       http://localhost:${HTTP_PORT}`);
   console.log(`Browse UI:  https://localhost:${PORT}${BROWSE_BASE}`);

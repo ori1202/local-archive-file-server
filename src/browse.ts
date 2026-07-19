@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ZIP_BASE, MAX_ZIP_BYTES, folderSize } from './zip.ts';
-import { SHORTCUTS_BASE, getShortcuts } from './shortcuts.ts';
+import { SHORTCUTS_BASE, listShortcuts } from './shortcuts.ts';
 
 export const BASE = '/-/browse';
 
@@ -356,7 +356,7 @@ function listEntries(abs: string): fs.Dirent[] {
     });
 }
 
-function renderHome(serveDir: string): string {
+async function renderHome(serveDir: string): Promise<string> {
   const entries = listEntries(serveDir);
   const dirs = entries.filter((e) => e.isDirectory());
   const files = entries.filter((e) => !e.isDirectory());
@@ -380,7 +380,7 @@ function renderHome(serveDir: string): string {
     return `<tr><td>\u{1F4C4} <a href="${BASE}/${enc}">${escapeHtml(f.name)}</a></td><td class="num">${fmtSize(stat.size)}</td><td class="num">${fmtDate(stat.mtime)}</td></tr>`;
   }).join('\n');
 
-  const shortcuts = Object.entries(getShortcuts());
+  const shortcuts = await listShortcuts();
   const shortcutRows = shortcuts.map(([name, target]) => {
     const browseHref = target.startsWith('/-/') ? target : `${BASE}${encodePath(target)}`;
     return `<tr><td>\u{1F517} <a href="${SHORTCUTS_BASE}/${encodeURIComponent(name)}">${escapeHtml(name)}</a></td><td><a href="${browseHref}">${escapeHtml(target)}</a></td></tr>`;
@@ -458,7 +458,7 @@ ${breadcrumbs(segments)}
 
 /** Express handler for the human-facing browse UI. Mount with app.use(BASE, browseHandler(SERVE_DIR)). */
 export function browseHandler(serveDir: string) {
-  return (req: Request, res: Response): void => {
+  return async (req: Request, res: Response): Promise<void> => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.status(405).setHeader('Allow', 'GET, HEAD').send('Method Not Allowed');
       return;
@@ -503,7 +503,7 @@ export function browseHandler(serveDir: string) {
 
     const stat = fs.statSync(abs);
     if (stat.isDirectory()) {
-      res.send(rel === '/' ? renderHome(serveDir) : renderDir(rel, abs));
+      res.send(rel === '/' ? await renderHome(serveDir) : renderDir(rel, abs));
     } else {
       res.send(renderFile(req, rel, abs));
     }
